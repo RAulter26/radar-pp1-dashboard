@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RADAR PP1 - Inventario Ejecutivo</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg:#090e1a; --surface:#0e1526; --card:#121d32; --border:#1c2d47;
+    --accent:#3b82f6; --accent2:#818cf8; --gold:#f59e0b;
+    --green:#10b981; --red:#ef4444; --orange:#f97316; --blue:#60a5fa; --gray:#475569;
+    --text:#e8f0fe; --text2:#7f9abf; --text3:#2d4060; --radius:14px; --radius-sm:9px;
+    --shadow:0 2px 10px rgba(0,0,0,.5); --shadow-md:0 6px 24px rgba(0,0,0,.65);
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+  .wrapper{max-width:1300px;margin:0 auto;padding:16px 14px 72px}
+
+  /* HEADER */
+  .header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;background:linear-gradient(135deg,#0d1f3c 0%,#121d32 100%);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;flex-wrap:wrap;gap:10px;box-shadow:var(--shadow-md);border-top:2px solid var(--accent)}
+  .header-left{display:flex;align-items:center;gap:12px}
+  .radar-dot{width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(16,185,129,.2);animation:pulse 2s infinite;flex-shrink:0}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 3px rgba(16,185,129,.2)}50%{box-shadow:0 0 0 7px rgba(16,185,129,.06)}}
+  .header-title{font-size:1.05rem;font-weight:700;letter-spacing:-.2px;color:var(--text)}
+  .header-sub{font-size:.75rem;color:var(--text2);margin-top:2px}
+  .header-right{display:flex;flex-direction:column;align-items:flex-end;gap:4px}
+  .badge{font-size:.6rem;font-weight:700;letter-spacing:.8px;padding:3px 10px;border-radius:20px}
+  .badge-accent{color:var(--accent);background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.25)}
+  .badge-gold{color:var(--gold);background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.25)}
+  .badge-red{color:var(--red);background:rgba(239,68,68,.1);border:1px solid rgba(239,68,68,.25)}
+  .badge-gray{color:#94a3b8;background:rgba(71,85,105,.15);border:1px solid rgba(71,85,105,.3)}
+  .badge-green{color:var(--green);background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.25)}
+  .header-date{font-size:.68rem;color:var(--text3)}
+
+  /* SECTION TITLE */
+  .section-title{font-size:.6rem;font-weight:700;letter-spacing:2px;color:var(--text3);text-transform:uppercase;margin-bottom:10px;display:flex;align-items:center;gap:10px}
+  .section-title::after{content:'';flex:1;height:1px;background:var(--border)}
+
+  /* KPI GRID — mobile-first: 2 cols siempre, sin inline override */
+  .kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+  @media(min-width:900px){.kpi-grid{grid-template-columns:repeat(4,1fr)}}
+  .kpi-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 14px;position:relative;overflow:hidden;transition:transform .15s,box-shadow .15s;box-shadow:var(--shadow)}
+  .kpi-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-md)}
+  .kpi-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
+  .kpi-card.primary::before{background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .kpi-card.success::before{background:var(--green)}
+  .kpi-card.warning::before{background:var(--orange)}
+  .kpi-card.danger::before{background:var(--red)}
+  .kpi-card.neutral::before{background:var(--gray)}
+  .kpi-icon{font-size:1.1rem;margin-bottom:8px}
+  .kpi-label{font-size:.58rem;font-weight:700;letter-spacing:.7px;color:var(--text3);text-transform:uppercase;margin-bottom:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kpi-value{font-size:1.75rem;font-weight:800;color:var(--text);line-height:1;margin-bottom:4px;letter-spacing:-1px}
+  .kpi-value.lg{font-size:1.4rem;letter-spacing:-.5px}
+  .kpi-sub{font-size:.62rem;color:var(--text3);line-height:1.4}
+
+  /* CHARTS */
+  .charts-row{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:18px}
+  @media(min-width:800px){.charts-row{grid-template-columns:1fr 1.4fr}}
+  .chart-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:18px;box-shadow:var(--shadow)}
+  .chart-card-title{font-size:.8rem;font-weight:600;color:var(--text);margin-bottom:14px}
+  .chart-wrap{position:relative;height:210px}
+
+  /* TABLES */
+  .table-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;box-shadow:var(--shadow)}
+  .table-card-header{padding:14px 18px 12px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;background:rgba(255,255,255,.02)}
+  .table-card-title{font-size:.84rem;font-weight:700;color:var(--text)}
+  .table-card-sub{font-size:.68rem;color:var(--text2);margin-top:2px}
+  .table-scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:700px}
+  thead th{padding:9px 14px;font-size:.6rem;font-weight:700;letter-spacing:.8px;color:var(--text3);text-transform:uppercase;background:rgba(255,255,255,.02);text-align:left;white-space:nowrap;border-bottom:1px solid var(--border)}
+  tbody tr{border-top:1px solid rgba(255,255,255,.03);transition:background .12s}
+  tbody tr:hover{background:rgba(59,130,246,.04)}
+  tbody td{padding:10px 14px;font-size:.78rem;color:var(--text);vertical-align:middle}
+  td.num{font-variant-numeric:tabular-nums;font-weight:600}
+  td.right{text-align:right}
+  td.mono{font-family:'Consolas','SF Mono',monospace;font-size:.68rem;color:var(--text2)}
+  .rank-badge{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;font-size:.7rem;font-weight:800}
+  .rank-1{background:rgba(245,158,11,.15);color:var(--gold)}
+  .rank-2{background:rgba(148,163,184,.1);color:#94a3b8}
+  .rank-3{background:rgba(180,120,80,.12);color:#c97b3a}
+  .rank-n{background:rgba(255,255,255,.05);color:var(--text3)}
+  .bar-wrap{display:flex;align-items:center;gap:8px}
+  .bar-bg{flex:1;height:3px;background:rgba(255,255,255,.06);border-radius:2px;min-width:50px}
+  .bar-fill{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .bar-fill.gold{background:linear-gradient(90deg,var(--gold),var(--orange))}
+  .pct-text{font-size:.7rem;color:var(--text2);min-width:36px;text-align:right}
+
+  /* ALERT CHIPS */
+  .chip{display:inline-block;font-size:.58rem;font-weight:700;letter-spacing:.5px;padding:2px 7px;border-radius:4px;text-transform:uppercase}
+  .chip-neg{background:rgba(239,68,68,.12);color:var(--red)}
+  .chip-sin{background:rgba(148,163,184,.1);color:#94a3b8}
+  .chip-ano{background:rgba(249,115,22,.12);color:var(--orange)}
+  .chip-cer{background:rgba(96,165,250,.1);color:var(--blue)}
+
+  /* ALERTAS SUMMARY */
+  .alertas-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+  @media(max-width:600px){.alertas-grid{grid-template-columns:1fr}}
+  .alerta-summary{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:14px 16px;display:flex;align-items:center;gap:12px;box-shadow:var(--shadow)}
+  .alerta-summary.danger{border-left:3px solid var(--red)}
+  .alerta-summary.warning{border-left:3px solid var(--orange)}
+  .alerta-summary.neutral{border-left:3px solid var(--gray)}
+  .alerta-icon{font-size:1.4rem}
+  .alerta-count{font-size:1.5rem;font-weight:800;line-height:1;color:var(--text)}
+  .alerta-label{font-size:.66rem;color:var(--text2);margin-top:3px}
+
+  /* SEARCH BAR */
+  .search-bar{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .search-bar-title{font-size:.76rem;font-weight:700;color:var(--text);margin-bottom:10px;display:flex;align-items:center;gap:8px}
+  .search-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .search-input{flex:2;min-width:180px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:8px 12px;font-size:.8rem;outline:none;transition:border-color .2s}
+  .search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,130,246,.1)}
+  .search-input::placeholder{color:var(--text3)}
+  .search-select{flex:1;min-width:130px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text);padding:8px 12px;font-size:.8rem;outline:none;cursor:pointer}
+  .search-btn{padding:8px 16px;background:var(--accent);border:none;border-radius:var(--radius-sm);color:#fff;font-size:.78rem;font-weight:600;cursor:pointer;transition:background .2s}
+  .search-btn:hover{background:var(--accent2)}
+  .search-note{font-size:.67rem;color:var(--text3);margin-top:8px;padding:7px 12px;background:rgba(255,255,255,.03);border-radius:6px;border-left:2px solid var(--border)}
+  .search-count{font-size:.7rem;color:var(--text2);margin-top:6px}
+
+  /* RECOMENDACIONES */
+  .rec-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:18px}
+  @media(min-width:640px){.rec-grid{grid-template-columns:repeat(2,1fr)}}
+  .rec-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;gap:12px;transition:box-shadow .15s;box-shadow:var(--shadow)}
+  .rec-card:hover{box-shadow:var(--shadow-md)}
+  .rec-card.urgent{border-left:3px solid var(--red)}
+  .rec-card.action{border-left:3px solid var(--orange)}
+  .rec-card.info{border-left:3px solid var(--accent)}
+  .rec-card.ok{border-left:3px solid var(--green)}
+  .rec-icon{font-size:1.2rem;flex-shrink:0;margin-top:2px}
+  .rec-priority{font-size:.58rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px}
+  .priority-alta{color:var(--red)}
+  .priority-media{color:var(--orange)}
+  .priority-baja{color:var(--blue)}
+  .rec-title{font-size:.8rem;font-weight:700;color:var(--text);margin-bottom:5px}
+  .rec-text{font-size:.74rem;color:var(--text2);line-height:1.65}
+  .rec-impacto{margin-top:7px;font-size:.69rem;font-weight:600;color:var(--gold)}
+
+  /* CONCLUSIONES */
+  .conclusiones-grid{display:grid;grid-template-columns:1fr;gap:10px;margin-bottom:18px}
+  @media(min-width:640px){.conclusiones-grid{grid-template-columns:repeat(2,1fr)}}
+  .conclusion-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;display:flex;gap:12px;box-shadow:var(--shadow);transition:box-shadow .15s}
+  .conclusion-card:hover{box-shadow:var(--shadow-md)}
+  .conclusion-icon{font-size:1.2rem;flex-shrink:0;margin-top:2px}
+  .conclusion-title{font-size:.8rem;font-weight:700;color:var(--text);margin-bottom:5px}
+  .conclusion-text{font-size:.75rem;color:var(--text2);line-height:1.65}
+
+  /* COLLAPSIBLE */
+  .cero-wrap{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:14px;overflow:hidden;box-shadow:var(--shadow)}
+  .collapsible-header{padding:14px 18px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;background:rgba(255,255,255,.02)}
+  .collapsible-header:hover{background:rgba(255,255,255,.04)}
+  .toggle-icon{font-size:.8rem;color:var(--text3);transition:transform .2s}
+  .toggle-icon.open{transform:rotate(180deg)}
+  .collapsible-body{border-top:1px solid var(--border);max-height:0;overflow:hidden;transition:max-height .3s ease}
+  .collapsible-body.open{max-height:500px;overflow-y:auto}
+
+  /* CONTEXT BAR */
+  .context-bar{display:flex;flex-wrap:wrap;gap:6px 24px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:11px 18px;margin-bottom:14px;box-shadow:var(--shadow)}
+  .context-item{font-size:.72rem;color:var(--text2);display:flex;align-items:center;gap:8px}
+  .context-label{font-weight:700;color:var(--text3);font-size:.6rem;text-transform:uppercase;letter-spacing:.6px}
+  .context-val{color:var(--text);font-weight:600}
+
+  /* QUE REVISAR HOY */
+  .revisar-list{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}
+  .revisar-item{display:flex;align-items:flex-start;gap:12px;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-sm);padding:12px 16px;border-left:3px solid var(--border);box-shadow:var(--shadow)}
+  .revisar-item.rvdanger{border-left-color:var(--red)}
+  .revisar-item.rvwarning{border-left-color:var(--orange)}
+  .revisar-item.rvneutral{border-left-color:var(--gray)}
+  .revisar-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;margin-top:8px}
+  .rvdanger .revisar-dot{background:var(--red)}
+  .rvwarning .revisar-dot{background:var(--orange)}
+  .rvneutral .revisar-dot{background:var(--gray)}
+  .revisar-text{font-size:.8rem;color:var(--text);line-height:1.6;flex:1}
+  .revisar-sub{font-size:.69rem;color:var(--text3);margin-top:4px}
+
+  /* FOOTER */
+  .footer{text-align:center;padding:24px;font-size:.68rem;color:var(--text3);border-top:1px solid var(--border);margin-top:36px}
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar{width:4px;height:4px}
+  ::-webkit-scrollbar-track{background:var(--surface)}
+  ::-webkit-scrollbar-thumb{background:#1c2d47;border-radius:3px}
+  ::-webkit-scrollbar-thumb:hover{background:#2d4060}
+  .hidden{display:none!important}
+
+  /* LOADING */
+  #loading-screen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:20px}
+  .loading-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);animation:ldot 1.4s infinite ease-in-out}
+  @keyframes ldot{0%,80%,100%{opacity:.2;transform:scale(.7)}40%{opacity:1;transform:scale(1)}}
+  .loading-dots{display:flex;gap:8px}
+  .loading-dots .loading-dot:nth-child(2){animation-delay:.2s}
+  .loading-dots .loading-dot:nth-child(3){animation-delay:.4s}
+  .loading-label{font-size:.8rem;color:var(--text2);letter-spacing:.3px}
+  #error-screen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:999;gap:16px;padding:32px;text-align:center}
+  .error-title{font-size:1.1rem;font-weight:700;color:var(--red)}
+  .error-msg{font-size:.8rem;color:var(--text2);max-width:480px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<!-- LOADING STATE -->
+<div id="loading-screen">
+  <div class="loading-dots">
+    <div class="loading-dot"></div>
+    <div class="loading-dot"></div>
+    <div class="loading-dot"></div>
+  </div>
+  <div class="loading-label">Cargando datos del inventario...</div>
+</div>
+
+<!-- ERROR STATE -->
+<div id="error-screen" class="hidden">
+  <div class="error-title">Error cargando datos</div>
+  <div class="error-msg" id="error-msg-text">No se pudo conectar con la fuente de datos. Intenta recargar la pagina.</div>
+  <button onclick="location.reload()" style="padding:10px 24px;background:var(--accent);border:none;border-radius:8px;color:#fff;font-size:.85rem;cursor:pointer;font-weight:600">Reintentar</button>
+</div>
+
+<!-- APP (oculto hasta que cargan datos) -->
+<div id="app-wrapper" class="wrapper hidden">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <div class="radar-dot"></div>
+      <div>
+        <div class="header-title">Resumen Ejecutivo de Inventario — <span id="h-almacen" style="color:var(--accent)"></span></div>
+        <div class="header-sub" id="h-nombre"></div>
+      </div>
+    </div>
+    <div class="header-right">
+      <div class="badge badge-accent">CONFIDENCIAL</div>
+      <div class="header-date">Corte: <span id="h-corte"></span> &nbsp;·&nbsp; Generado: <span id="h-gen"></span></div>
+    </div>
+  </div>
+
+  <!-- CONTEXT BAR -->
+  <div class="context-bar">
+    <div class="context-item"><span class="context-label">Archivo base</span><span class="context-val" id="ctx-archivo">—</span></div>
+    <div class="context-item"><span class="context-label">Periodo</span><span class="context-val" id="ctx-periodo">—</span></div>
+    <div class="context-item"><span class="context-label">Semana</span><span class="context-val" id="ctx-semana">—</span></div>
+    <div class="context-item"><span class="context-label">Generado</span><span class="context-val" id="ctx-generado">—</span></div>
+  </div>
+
+  <!-- KPI CARDS -->
+  <div class="section-title">Capital e Indicadores Clave</div>
+  <div class="kpi-grid">
+    <div class="kpi-card primary">
+      <div class="kpi-icon">💰</div>
+      <div class="kpi-label">Capital Total</div>
+      <div class="kpi-value lg" id="kpi-valor"></div>
+      <div class="kpi-sub">valor total en inventario</div>
+    </div>
+    <div class="kpi-card danger">
+      <div class="kpi-icon">🔴</div>
+      <div class="kpi-label">Criticos</div>
+      <div class="kpi-value" id="kpi-criticos"></div>
+      <div class="kpi-sub">negativos + anomalias</div>
+    </div>
+    <div class="kpi-card warning">
+      <div class="kpi-icon">📦</div>
+      <div class="kpi-label">Sin Stock</div>
+      <div class="kpi-value" id="kpi-cero"></div>
+      <div class="kpi-sub">referencias en cero</div>
+    </div>
+    <div class="kpi-card neutral">
+      <div class="kpi-icon">📋</div>
+      <div class="kpi-label">Sin Costo</div>
+      <div class="kpi-value" id="kpi-sinval"></div>
+      <div class="kpi-sub">capital no medido</div>
+    </div>
+  </div>
+
+  <!-- QUE REVISAR HOY -->
+  <div class="section-title">Que revisar hoy</div>
+  <div class="revisar-list" id="revisar-list"></div>
+
+  <!-- CHARTS -->
+  <div class="section-title">Distribucion del Inventario</div>
+  <div class="charts-row">
+    <div class="chart-card">
+      <div class="chart-card-title">Distribucion por Rango de Valor</div>
+      <div class="chart-wrap"><canvas id="chartDonut"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="chart-card-title">Concentracion — Top 10 vs Top 11-50 vs Resto</div>
+      <div class="chart-wrap"><canvas id="chartConcentracion"></canvas></div>
+    </div>
+  </div>
+
+  <!-- TOP 10 VALOR -->
+  <div class="section-title">Valor Acumulado por Referencia</div>
+  <div class="table-card">
+    <div class="table-card-header">
+      <div>
+        <div class="table-card-title">Top 10 Referencias por Valor en Inventario</div>
+        <div class="table-card-sub">Ordenadas de mayor a menor. Concentran el mayor capital inmovilizado de PP1.</div>
+      </div>
+      <span class="badge badge-gold" id="badge-top10-pct"></span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Referencia</th><th>Descripcion</th><th>Cod. Barras</th>
+            <th style="text-align:right">Unidades</th><th style="text-align:right">Valor Total</th>
+            <th style="min-width:130px">% Valor Total</th><th style="text-align:right">% Acumulado</th>
+          </tr>
+        </thead>
+        <tbody id="table-top10-valor"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- TOP 10 UNIDADES -->
+  <div class="section-title">Volumen Fisico por Referencia</div>
+  <div class="table-card">
+    <div class="table-card-header">
+      <div>
+        <div class="table-card-title">Top 10 Referencias por Unidades Fisicas</div>
+        <div class="table-card-sub">Referencias con mayor acumulacion de unidades en bodega PP1.</div>
+      </div>
+      <span class="badge badge-accent">Mayor carga de unidades</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th><th>Referencia</th><th>Descripcion</th><th>Cod. Barras</th>
+            <th style="min-width:130px">Unidades</th><th style="text-align:right">Valor Total</th>
+            <th style="text-align:right">Valor Unitario</th><th style="text-align:right">% Uds. Total</th>
+          </tr>
+        </thead>
+        <tbody id="table-top10-unidades"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ANOMALIAS -->
+  <div class="section-title">Anomalias del Inventario</div>
+  <div class="alertas-grid">
+    <div class="alerta-summary danger">
+      <div class="alerta-icon">🔴</div>
+      <div><div class="alerta-count" id="alert-neg-count">—</div><div class="alerta-label">Stock Negativo<br><span style="font-size:.65rem;color:var(--text3)" id="alert-neg-val"></span></div></div>
+    </div>
+    <div class="alerta-summary warning">
+      <div class="alerta-icon">⚫</div>
+      <div><div class="alerta-count" id="alert-sin-count">—</div><div class="alerta-label">Sin Valorizar<br><span style="font-size:.65rem;color:var(--text3)" id="alert-sin-uds"></span></div></div>
+    </div>
+    <div class="alerta-summary neutral">
+      <div class="alerta-icon">🟠</div>
+      <div><div class="alerta-count" id="alert-ano-count">—</div><div class="alerta-label">Anomalia Contable<br><span style="font-size:.65rem;color:var(--text3)" id="alert-ano-val"></span></div></div>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-card-header">
+      <div>
+        <div class="table-card-title">Detalle Completo de Anomalias</div>
+        <div class="table-card-sub" id="alertas-sub"></div>
+      </div>
+      <span class="badge badge-red" id="badge-alertas-total"></span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Tipo</th><th>Referencia</th><th>Descripcion</th><th>Cod. Barras</th>
+            <th style="text-align:right">Inventario_PP1</th><th style="text-align:right">Valoracion_PP1</th>
+            <th style="text-align:right">Impacto Estimado</th><th>Accion Sugerida</th>
+          </tr>
+        </thead>
+        <tbody id="table-alertas"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- REFERENCIAS EN CERO -->
+  <div class="section-title">Stock Cero</div>
+  <div class="cero-wrap">
+    <div class="collapsible-header" onclick="toggleSection('cero-body','cero-toggle')">
+      <div>
+        <div class="table-card-title">Referencias en Cero — Sin Inventario Fisico al Corte</div>
+        <div class="table-card-sub" id="cero-sub"></div>
+      </div>
+      <div class="toggle-icon" id="cero-toggle">&#9660;</div>
+    </div>
+    <div class="collapsible-body" id="cero-body">
+      <div class="table-scroll">
+        <table style="min-width:500px">
+          <thead><tr><th>ID / Cod. Barras</th><th>Referencia</th><th>Descripcion</th></tr></thead>
+          <tbody id="table-cero"></tbody>
+        </table>
+      </div>
+      <div id="cero-more" style="padding:12px 16px;font-size:.75rem;color:var(--text3)"></div>
+    </div>
+  </div>
+
+  <!-- BUSCADOR -->
+  <div class="section-title">Busqueda en Inventario</div>
+  <div class="search-bar">
+    <div class="search-bar-title">🔍 Filtrar referencias</div>
+    <div class="search-row">
+      <input class="search-input" id="search-text" type="text" placeholder="Buscar por Referencia o Descripcion..." oninput="applyFilters()">
+      <select class="search-select" id="search-estado" onchange="applyFilters()">
+        <option value="">Todos los estados</option>
+        <option value="ACTIVO">Activo</option>
+        <option value="EN_CERO">En Cero</option>
+        <option value="NEGATIVO">Negativo</option>
+        <option value="SIN_VALORIZAR">Sin Valorizar</option>
+        <option value="ANOMALIA">Anomalia</option>
+      </select>
+      <select class="search-select" id="search-rango" onchange="applyFilters()">
+        <option value="">Todos los rangos de valor</option>
+        <option value="0-10000">$0 - $10K</option>
+        <option value="10000-100000">$10K - $100K</option>
+        <option value="100000-1000000">$100K - $1M</option>
+        <option value="1000000-99999999">$1M+</option>
+      </select>
+      <button class="search-btn" onclick="clearFilters()">Limpiar</button>
+    </div>
+    <div class="search-note">Filtros disponibles: Referencia, Descripcion, Estado, Rango de valor.</div>
+    <div class="search-count" id="search-count"></div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-card-header">
+      <div>
+        <div class="table-card-title">Resultados de Busqueda</div>
+        <div class="table-card-sub">Muestra hasta 100 resultados.</div>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Referencia</th><th>Descripcion</th><th>Cod. Barras</th>
+            <th style="text-align:right">Inventario</th><th style="text-align:right">Valoracion</th><th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="table-search"></tbody>
+      </table>
+    </div>
+    <div id="search-empty" class="hidden" style="padding:24px;text-align:center;color:var(--text3);font-size:.82rem">Sin resultados para los filtros aplicados.</div>
+  </div>
+
+  <!-- RECOMENDACIONES -->
+  <div class="section-title">Recomendaciones para el Siguiente Mes</div>
+  <div class="rec-grid" id="rec-grid"></div>
+
+  <!-- CONCLUSIONES -->
+  <div class="section-title">Conclusiones Ejecutivas</div>
+  <div class="conclusiones-grid" id="conclusiones-grid"></div>
+
+  <!-- FOOTER -->
+  <div class="footer">
+    Generado automaticamente por <strong>Sistema RADAR PP1</strong> v2.0 &nbsp;·&nbsp; Confidencial &nbsp;·&nbsp; Almacen: <span id="footer-almacen"></span>
+  </div>
+
+</div><!-- /app-wrapper -->
+
+<script>
+// ================================================================
+// DATA FETCH — obtiene radar_pp1_data.json del Gist y renderiza
+// ================================================================
+const DATA_URL = 'https://gist.githubusercontent.com/RAulter26/3acc67bc4563bbe52e0cfafd01aed59a/raw/radar_pp1_data.json';
+
+fetch(DATA_URL + '?t=' + Date.now())
+  .then(function(r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status + ' al descargar datos');
+    return r.json();
+  })
+  .then(function(data) {
+    window.RADAR_DATA = data;
+    document.getElementById('loading-screen').classList.add('hidden');
+    document.getElementById('app-wrapper').classList.remove('hidden');
+    renderDashboard();
+  })
+  .catch(function(e) {
+    document.getElementById('loading-screen').classList.add('hidden');
+    document.getElementById('error-screen').classList.remove('hidden');
+    document.getElementById('error-msg-text').textContent = 'Error: ' + e.message + '. Recarga la pagina o contacta al administrador.';
+  });
+
+// ================================================================
+// RENDER ENGINE — identico al original, cero cambios de logica
+// ================================================================
+function renderDashboard() {
+  const D = window.RADAR_DATA;
+  const K = D.kpis;
+  const M = D.meta;
+
+  const fmt = function(n) {
+    if (n === undefined || n === null) return '—';
+    const abs = Math.abs(n);
+    if (abs >= 1000000) return '$' + (n/1000000).toFixed(1).replace('.',',') + 'M';
+    if (abs >= 1000)    return '$' + Math.round(n).toLocaleString('es-CO');
+    return '$' + Math.round(n).toLocaleString('es-CO');
+  };
+  const fmtN = function(n) { return (n||0).toLocaleString('es-CO'); };
+  const fmtP = function(n) { return (n||0).toFixed(1) + '%'; };
+  const rankClass = function(p) { return p===1?'rank-1':p===2?'rank-2':p===3?'rank-3':'rank-n'; };
+  const chipMap = { NEGATIVO:'chip-neg', SIN_VALORIZAR:'chip-sin', ANOMALIA:'chip-ano', EN_CERO:'chip-cer' };
+  const labelMap = { NEGATIVO:'Negativo', SIN_VALORIZAR:'Sin valor.', ANOMALIA:'Anomalia', EN_CERO:'En cero', ACTIVO:'Activo' };
+  const estadoColor = { ACTIVO:'var(--green)', EN_CERO:'var(--blue)', NEGATIVO:'var(--red)', SIN_VALORIZAR:'var(--gray)', ANOMALIA:'var(--orange)' };
+
+  document.getElementById('h-almacen').textContent = M.almacen || 'PP1';
+  document.getElementById('h-nombre').textContent  = M.nombre_almacen || '';
+  document.getElementById('h-corte').textContent   = M.fecha_corte || '—';
+  document.getElementById('h-gen').textContent     = M.fecha_generacion || '—';
+  document.getElementById('footer-almacen').textContent = (M.almacen || 'PP1') + ' — ' + (M.nombre_almacen || '');
+
+  document.getElementById('ctx-archivo').textContent  = M.nombre_archivo || '—';
+  document.getElementById('ctx-periodo').textContent  = M.periodo_detectado || M.fecha_corte || '—';
+  document.getElementById('ctx-semana').textContent   = M.semana ? 'Semana ' + M.semana : '—';
+  document.getElementById('ctx-generado').textContent = M.fecha_generacion || '—';
+
+  document.getElementById('kpi-valor').textContent    = fmt(K.valor_total_inventario);
+  document.getElementById('kpi-criticos').textContent = fmtN((K.referencias_negativas||0)+(K.referencias_anomalia||0));
+  document.getElementById('kpi-cero').textContent     = fmtN(K.referencias_en_cero);
+  document.getElementById('kpi-sinval').textContent   = fmtN(K.referencias_sin_valorizar);
+  document.getElementById('badge-top10-pct').textContent = 'Top 10 concentra ' + fmtP(K.valor_top10_pct);
+
+  (function(){
+    const list = document.getElementById('revisar-list');
+    const items = D.que_revisar || [];
+    if (!items.length) { list.innerHTML = '<div style="padding:14px;color:var(--text3);font-size:.82rem">Sin alertas criticas en este periodo.</div>'; return; }
+    items.forEach(function(item) {
+      const cls = item.nivel==='danger'?'rvdanger':item.nivel==='warning'?'rvwarning':'rvneutral';
+      list.innerHTML += '<div class="revisar-item ' + cls + '"><div class="revisar-dot"></div><div class="revisar-text">' + item.texto + '<div class="revisar-sub">' + (item.accion||'') + '</div></div></div>';
+    });
+  })();
+
+  if (D.distribucion_rangos && D.distribucion_rangos.length) {
+    new Chart(document.getElementById('chartDonut'), {
+      type: 'doughnut',
+      data: {
+        labels: D.distribucion_rangos.map(function(r) { return r.rango + ' (' + fmtP(r.pct_valor) + ')'; }),
+        datasets: [{ data: D.distribucion_rangos.map(function(r) { return r.pct_valor; }), backgroundColor:['#3b82f6','#818cf8','#f59e0b','#10b981'], borderColor:'#090e1a', borderWidth:3, hoverBorderWidth:4 }]
+      },
+      options: {
+        responsive:true, maintainAspectRatio:false, cutout:'68%',
+        plugins: {
+          legend: { position:'bottom', labels:{color:'#7f9abf',font:{size:11},padding:12,boxWidth:12} },
+          tooltip: { callbacks:{label:function(ctx){ return ' '+ctx.label+' del inventario — '+fmtN(D.distribucion_rangos[ctx.dataIndex].cantidad)+' refs'; }} }
+        }
+      }
+    });
+  }
+
+  const t10  = K.valor_top10_pct||0;
+  const t50  = Math.max(0,(K.valor_top50_pct||0)-t10);
+  const rest = Math.max(0,100-t10-t50);
+  new Chart(document.getElementById('chartConcentracion'), {
+    type:'bar',
+    data: {
+      labels:['Top 10 referencias','Top 11-50 referencias','Restantes'],
+      datasets:[{ data:[t10,t50,rest], backgroundColor:['rgba(245,158,11,.7)','rgba(59,130,246,.6)','rgba(71,85,105,.35)'], borderColor:['#f59e0b','#3b82f6','#475569'], borderWidth:1, borderRadius:6 }]
+    },
+    options: {
+      indexAxis:'y', responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false}, tooltip:{callbacks:{label:function(ctx){ return ' '+ctx.parsed.x.toFixed(1)+'% del valor total'; }}} },
+      scales: { x:{grid:{color:'rgba(255,255,255,.04)'},ticks:{color:'#2d4060',callback:function(v){ return v+'%'; }},max:100}, y:{grid:{display:false},ticks:{color:'#7f9abf',font:{size:11}}} }
+    }
+  });
+
+  (function(){
+    const tbody = document.getElementById('table-top10-valor');
+    if (!D.top10_valor || !D.top10_valor.length) { tbody.innerHTML='<tr><td colspan="8" style="padding:16px;color:var(--text3);text-align:center">Sin datos</td></tr>'; return; }
+    const maxV = D.top10_valor[0].valoracion||1;
+    D.top10_valor.forEach(function(r) {
+      const pct = ((r.valoracion/maxV)*100).toFixed(0);
+      tbody.innerHTML += '<tr><td><span class="rank-badge ' + rankClass(r.posicion) + '">' + r.posicion + '</span></td><td class="mono">' + (r.referencia||'—') + '</td><td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + r.descripcion + '">' + r.descripcion + '</td><td class="mono">' + (r.id||'—') + '</td><td class="num right">' + fmtN(r.inventario) + '</td><td class="num right">' + fmt(r.valoracion) + '</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill gold" style="width:' + pct + '%"></div></div><span class="pct-text">' + fmtP(r.pct_valor_total) + '</span></div></td><td class="num right" style="color:var(--gold);font-weight:700">' + fmtP(r.pct_acumulado) + '</td></tr>';
+    });
+  })();
+
+  (function(){
+    const tbody = document.getElementById('table-top10-unidades');
+    if (!D.top10_unidades || !D.top10_unidades.length) { tbody.innerHTML='<tr><td colspan="8" style="padding:16px;color:var(--text3);text-align:center">Sin datos</td></tr>'; return; }
+    const maxU = D.top10_unidades[0].inventario||1;
+    D.top10_unidades.forEach(function(r) {
+      const pct = ((r.inventario/maxU)*100).toFixed(0);
+      tbody.innerHTML += '<tr><td><span class="rank-badge ' + rankClass(r.posicion) + '">' + r.posicion + '</span></td><td class="mono">' + (r.referencia||'—') + '</td><td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + r.descripcion + '">' + r.descripcion + '</td><td class="mono">' + (r.id||'—') + '</td><td><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:' + pct + '%"></div></div><span class="pct-text">' + fmtN(r.inventario) + '</span></div></td><td class="num right">' + fmt(r.valoracion) + '</td><td class="num right" style="color:var(--text2)">' + fmt(r.valor_unitario_promedio) + '</td><td class="num right">' + fmtP(r.pct_unidades_total) + '</td></tr>';
+    });
+  })();
+
+  (function(){
+    const alertas = D.alertas || [];
+    const neg = alertas.filter(function(a){ return a.tipo==='NEGATIVO'; });
+    const sin = alertas.filter(function(a){ return a.tipo==='SIN_VALORIZAR'; });
+    const ano = alertas.filter(function(a){ return a.tipo==='ANOMALIA'; });
+    const impNeg = neg.reduce(function(s,a){ return s+a.impacto; },0);
+    const impAno = ano.reduce(function(s,a){ return s+a.impacto; },0);
+    const udsSin = sin.reduce(function(s,a){ return s+a.inventario; },0);
+    document.getElementById('alert-neg-count').textContent = fmtN(K.referencias_negativas||neg.length);
+    document.getElementById('alert-neg-val').textContent   = 'Impacto: ' + fmt(impNeg);
+    document.getElementById('alert-sin-count').textContent = fmtN(K.referencias_sin_valorizar||sin.length);
+    document.getElementById('alert-sin-uds').textContent   = fmtN(udsSin) + ' uds sin costo';
+    document.getElementById('alert-ano-count').textContent = fmtN(K.referencias_anomalia||ano.length);
+    document.getElementById('alert-ano-val').textContent   = 'Impacto: ' + fmt(impAno);
+    document.getElementById('badge-alertas-total').textContent = alertas.length + ' anomalias (muestra)';
+    document.getElementById('alertas-sub').textContent = 'Ordenadas por impacto. Muestra las ' + alertas.length + ' primeras de un total de ' + fmtN((K.referencias_negativas||0)+(K.referencias_sin_valorizar||0)+(K.referencias_anomalia||0)) + '.';
+    const tbody = document.getElementById('table-alertas');
+    if (!alertas.length) { tbody.innerHTML='<tr><td colspan="8" style="padding:16px;color:var(--text3);text-align:center">Sin anomalias detectadas</td></tr>'; return; }
+    alertas.forEach(function(a) {
+      const chip = chipMap[a.tipo]||'chip-sin';
+      const lbl  = labelMap[a.tipo]||a.tipo;
+      tbody.innerHTML += '<tr><td><span class="chip ' + chip + '">' + lbl + '</span></td><td class="mono">' + (a.referencia||'—') + '</td><td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="' + a.descripcion + '">' + a.descripcion + '</td><td class="mono">' + (a.id||'—') + '</td><td class="num right" style="color:' + (a.inventario<0?'var(--red)':'inherit') + '">' + fmtN(a.inventario) + '</td><td class="num right" style="color:' + (a.valoracion<0?'var(--red)':'inherit') + '">' + fmt(a.valoracion) + '</td><td class="num right" style="color:var(--orange);font-weight:700">' + (a.impacto?fmt(a.impacto):'—') + '</td><td style="font-size:.74rem;color:var(--text2);min-width:200px">' + a.accion + '</td></tr>';
+    });
+  })();
+
+  (function(){
+    const total = K.referencias_en_cero || 0;
+    document.getElementById('cero-sub').textContent = fmtN(total) + ' referencias sin stock fisico al corte — ' + (K.total_referencias_unicas>0?((total/K.total_referencias_unicas)*100).toFixed(1):0) + '% del catalogo';
+    const tbody = document.getElementById('table-cero');
+    const ceros = D.referencias_en_cero || [];
+    const MAX = 50;
+    ceros.slice(0,MAX).forEach(function(r) { tbody.innerHTML += '<tr><td class="mono">' + r.id + '</td><td class="mono">' + r.referencia + '</td><td>' + r.descripcion + '</td></tr>'; });
+    if (total > MAX) document.getElementById('cero-more').textContent = '... y ' + fmtN(total-MAX) + ' mas no mostradas.';
+  })();
+
+  const searchData = (function(){
+    const seen = new Set(); const rows = [];
+    (D.top10_valor||[]).forEach(function(r){ if (!seen.has(r.id)){ seen.add(r.id); rows.push({referencia:r.referencia,id:r.id,descripcion:r.descripcion,inventario:r.inventario,valoracion:r.valoracion,estado:'ACTIVO'}); } });
+    (D.top10_unidades||[]).forEach(function(r){ if (!seen.has(r.id)){ seen.add(r.id); rows.push({referencia:r.referencia,id:r.id,descripcion:r.descripcion,inventario:r.inventario,valoracion:r.valoracion,estado:'ACTIVO'}); } });
+    (D.alertas||[]).forEach(function(r){ if (!seen.has(r.id)){ seen.add(r.id); rows.push({referencia:r.referencia,id:r.id,descripcion:r.descripcion,inventario:r.inventario,valoracion:r.valoracion,estado:r.tipo}); } });
+    (D.referencias_en_cero||[]).forEach(function(r){ if (!seen.has(r.id)){ seen.add(r.id); rows.push({referencia:r.referencia,id:r.id,descripcion:r.descripcion,inventario:0,valoracion:0,estado:'EN_CERO'}); } });
+    return rows;
+  })();
+
+  window.applyFilters = function(){
+    const txt=( document.getElementById('search-text').value||'').toLowerCase().trim();
+    const est=document.getElementById('search-estado').value;
+    const rango=document.getElementById('search-rango').value;
+    let filtered=searchData.filter(function(r){
+      if (txt && !r.referencia.toLowerCase().includes(txt) && !r.descripcion.toLowerCase().includes(txt)) return false;
+      if (est && r.estado!==est) return false;
+      if (rango){ const p=rango.split('-').map(Number); if (r.valoracion<p[0]||r.valoracion>p[1]) return false; }
+      return true;
+    });
+    const tbody=document.getElementById('table-search');
+    const empty=document.getElementById('search-empty');
+    tbody.innerHTML='';
+    document.getElementById('search-count').textContent=filtered.length+' resultado(s) encontrados';
+    if (!filtered.length){ empty.classList.remove('hidden'); return; }
+    empty.classList.add('hidden');
+    filtered.slice(0,100).forEach(function(r){
+      const col=estadoColor[r.estado]||'var(--text2)'; const lbl=labelMap[r.estado]||r.estado;
+      tbody.innerHTML+='<tr><td class="mono">'+(r.referencia||'—')+'</td><td style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="'+r.descripcion+'">'+r.descripcion+'</td><td class="mono">'+(r.id||'—')+'</td><td class="num right" style="color:'+(r.inventario<0?'var(--red)':'inherit')+'">'+fmtN(r.inventario)+'</td><td class="num right">'+(r.valoracion?fmt(r.valoracion):'—')+'</td><td><span style="font-size:.72rem;font-weight:700;color:'+col+'">'+lbl+'</span></td></tr>';
+    });
+  };
+  window.applyFilters();
+
+  window.clearFilters = function(){
+    document.getElementById('search-text').value='';
+    document.getElementById('search-estado').value='';
+    document.getElementById('search-rango').value='';
+    document.getElementById('table-search').innerHTML='';
+    document.getElementById('search-count').textContent='';
+    document.getElementById('search-empty').classList.add('hidden');
+  };
+
+  (function(){
+    const grid=document.getElementById('rec-grid'); const recs=[];
+    const neg=K.referencias_negativas||0; const sin=K.referencias_sin_valorizar||0;
+    const ano=K.referencias_anomalia||0; const cer=K.referencias_en_cero||0;
+    const alertas=D.alertas||[];
+    const impNeg=alertas.filter(function(a){return a.tipo==='NEGATIVO';}).reduce(function(s,a){return s+a.impacto;},0);
+    const impAno=alertas.filter(function(a){return a.tipo==='ANOMALIA';}).reduce(function(s,a){return s+a.impacto;},0);
+    const udsSin=alertas.filter(function(a){return a.tipo==='SIN_VALORIZAR';}).reduce(function(s,a){return s+a.inventario;},0);
+    if (neg>0) recs.push({tipo:'urgent',icono:'🔴',prioridad:'ALTA',titulo:'Corregir '+fmtN(neg)+' referencias con stock negativo',texto:'El sistema reporta '+fmtN(neg)+' referencias con inventario en negativo. Indica entradas no registradas, traslados pendientes o errores de kardex.',impacto:'Impacto potencial: '+fmt(impNeg)+' en valoracion'});
+    if (sin>0) recs.push({tipo:'action',icono:'🟠',prioridad:'ALTA',titulo:'Cargar costos a '+fmtN(sin)+' referencias sin valorizar',texto:fmtN(sin)+' referencias tienen unidades fisicas pero sin costo cargado ('+fmtN(udsSin)+' unidades). El inventario real esta subvalorado.',impacto:'Inventario potencialmente subvalorado'});
+    if ((K.valor_top10_pct||0)>30) recs.push({tipo:'info',icono:'🎯',prioridad:'MEDIA',titulo:'Diversificar riesgo: Top 10 concentra el '+fmtP(K.valor_top10_pct),texto:'Las 10 referencias de mayor valor representan el '+fmtP(K.valor_top10_pct)+' del inventario total. Alta dependencia en referencias clave.',impacto:'Capital en riesgo: '+fmt((K.valor_total_inventario||0)*(K.valor_top10_pct||0)/100)});
+    if (ano>0) recs.push({tipo:'urgent',icono:'🟠',prioridad:'ALTA',titulo:'Resolver '+fmtN(ano)+' anomalias contables',texto:fmtN(ano)+' referencias presentan valoracion negativa con stock positivo. Requiere revision urgente con el area contable.',impacto:'Impacto en libros: '+fmt(impAno)});
+    if (cer>0) recs.push({tipo:'info',icono:'📦',prioridad:'MEDIA',titulo:'Revisar '+fmtN(cer)+' referencias en cero',texto:fmtN(cer)+' referencias sin unidades al corte. Clasificar entre descontinuadas, pendientes de reposicion o temporalmente agotadas.',impacto:'Oportunidad de limpiar catalogo'});
+    if (!recs.length){ grid.innerHTML='<div style="padding:20px;color:var(--text3);font-size:.82rem;grid-column:1/-1">Sin recomendaciones criticas para este periodo.</div>'; return; }
+    recs.forEach(function(r){
+      const pColor=r.prioridad==='ALTA'?'priority-alta':r.prioridad==='MEDIA'?'priority-media':'priority-baja';
+      grid.innerHTML+='<div class="rec-card '+r.tipo+'"><div class="rec-icon">'+r.icono+'</div><div><div class="rec-priority '+pColor+'">Prioridad '+r.prioridad+'</div><div class="rec-title">'+r.titulo+'</div><div class="rec-text">'+r.texto+'</div>'+(r.impacto?'<div class="rec-impacto">📊 '+r.impacto+'</div>':'')+'</div></div>';
+    });
+  })();
+
+  (function(){
+    const grid=document.getElementById('conclusiones-grid');
+    const conclusiones=D.conclusiones||[];
+    if (!conclusiones.length){ grid.innerHTML='<div style="padding:20px;color:var(--text3);font-size:.82rem;grid-column:1/-1">Sin conclusiones disponibles.</div>'; return; }
+    conclusiones.forEach(function(c){ grid.innerHTML+='<div class="conclusion-card"><div class="conclusion-icon">'+c.icono+'</div><div><div class="conclusion-title">'+c.titulo+'</div><div class="conclusion-text">'+c.texto+'</div></div></div>'; });
+  })();
+}
+
+function toggleSection(bodyId,iconId){
+  document.getElementById(bodyId).classList.toggle('open');
+  document.getElementById(iconId).classList.toggle('open');
+}
+</script>
+</body>
+</html>
